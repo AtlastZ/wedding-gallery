@@ -112,10 +112,10 @@ const tlPages = size => {
 console.assert(JSON.stringify(tlPages([[4, 3], [3, 4], [3, 4], [4, 3], [3, 4]]).map(t => t.page)) === '[0,0,0,0,1]', 'tlPages');
 tlList.insertAdjacentHTML('afterbegin', TIMELINE.map(({ id, date, cap, size }) => {
   const lay = tlPages(size), pages = lay.at(-1).page + 1;
-  return `<li class="tl-item" data-pages="${pages}"><p class="tl-text"><span class="tl-date">${date}</span>${pages > 1 && !reduce ? `<span class="tl-page">1 / ${pages}</span>` : ''}<span class="tl-cap">${cap}</span></p><div class="tl-grid">` +
+  return `<li class="tl-item" data-pages="${pages}" data-on="0"><p class="tl-text"><span class="tl-date">${date}</span>${pages > 1 && !reduce ? `<span class="tl-page">1 / ${pages}</span>` : ''}<span class="tl-cap">${cap}</span></p><div class="tl-grid">` +
     lay.map(({ page, cls }, k) => {
       const shown = !page || reduce; // reduced motion: no paging, every photo at once
-      return `<figure data-n="${id}-${k + 1}" data-ev="${id}" data-p="${page}" class="tile ${cls}${shown ? ' in' : ''}" style="--d:${(k - lay.findIndex(t => t.page === page)) * 4}"${shown ? '' : ' hidden'} tabindex="0" role="button" aria-label="เปิดรูป ${date} รูปที่ ${k + 1}"><img src="${src(`${id}-${k + 1}`, 'thumb')}" alt="" loading="lazy" decoding="async"></figure>`;
+      return `<figure data-n="${id}-${k + 1}" data-ev="${id}" data-p="${page}" class="tile ${cls}${reduce ? ' in' : ''}" style="--d:${(k - lay.findIndex(t => t.page === page)) * 4}"${shown ? '' : ' hidden'} tabindex="0" role="button" aria-label="เปิดรูป ${date} รูปที่ ${k + 1}"><img src="${src(`${id}-${k + 1}`, 'thumb')}" alt="" loading="lazy" decoding="async"></figure>`;
     }).join('') + '</div></li>';
 }).join(''));
 const items = [...tlList.children], END = items.length - 1; // the last item is the "our day" node
@@ -123,24 +123,39 @@ const tlPlay = document.getElementById('tl-play');
 // one timer: show the current page, hold, then the next page or the next moment; a person's input holds it 4 s,
 // after which it carries on from the moment nearest the middle of the screen
 let tlT, tlIn = false, tlStopped = false, tlHold = 0, tlDue = 0, tlResync = true, ce = -1, pg = 0, tlShown = '';
+// reveal once: tiles on the displayed page fade in when it comes into view (or on arrival), never hide and replay;
+// each image is decoded first so no blank tile fades in
+const tlReveal = grid => {
+  grid.offsetWidth; // newly shown tiles need one style flush without .in, or they appear without the fade
+  grid.querySelectorAll('.tile:not([hidden]):not(.in)').forEach(t => {
+    const img = t.querySelector('img'); img.loading = 'eager';
+    (img.complete ? Promise.resolve() : img.decode()).catch(() => {}).then(() => t.classList.add('in'));
+  });
+};
+const tlPreload = (it, p) => it?.querySelectorAll(`.tile[data-p="${p}"] img`).forEach(i => i.loading = 'eager');
+const tlSwap = (it, p) => { // put page p on display, unrevealed
+  it.querySelectorAll('.tile').forEach(t => { t.hidden = +t.dataset.p !== p; t.classList.remove('in'); });
+  it.dataset.on = p;
+  const pc = it.querySelector('.tl-page'); if (pc) pc.textContent = `${p + 1} / ${it.dataset.pages}`;
+};
 const tlShowPage = () => {
   const it = items[ce], grid = it.querySelector('.tl-grid');
   tlShown = `${ce}:${pg}`;
   if (!grid) return 3000; // the end node just holds
-  const tiles = [...grid.children];
-  tiles.forEach(t => { t.hidden = true; t.classList.remove('in'); });
-  grid.offsetWidth; // tiles must be displayed without .in for one style flush, or the reveal does not replay
-  tiles.forEach(t => t.hidden = +t.dataset.p !== pg);
-  grid.offsetWidth;
-  tiles.forEach(t => t.hidden || t.classList.add('in'));
-  const pc = it.querySelector('.tl-page'); if (pc) pc.textContent = `${pg + 1} / ${it.dataset.pages}`;
+  if (+it.dataset.on !== pg) tlSwap(it, pg);
+  tlReveal(grid);
+  tlPreload(it, pg + 1); tlPreload(items[ce + 1], 0);
   return grid.querySelectorAll('.tile:not([hidden])').length * 360 + 4100; // reveal, then 3 s
 };
 const tlNearest = () => { let b = 0; items.forEach((el, i) => el.getBoundingClientRect().top < innerHeight / 2 && (b = i)); return b; };
 const tlBlocked = () => reduce || tlStopped || !tlIn || document.hidden || !lb.hidden || tlList.querySelector(':focus-visible');
 const tlArm = () => { clearTimeout(tlT); if (!tlBlocked()) tlT = setTimeout(tlFire, Math.max(tlDue, tlHold) - Date.now()); };
 const tlAfter = ms => { tlDue = Date.now() + ms; tlArm(); };
-const tlGoTo = (e, ms = 1200) => { ce = e; pg = 0; items[e].scrollIntoView({ behavior: 'smooth', block: 'start' }); tlAfter(ms); };
+const tlGoTo = (e, ms = 1200) => {
+  ce = e; pg = 0;
+  if (items[e].querySelector('.tl-grid') && +items[e].dataset.on) tlSwap(items[e], 0); // left on a later page last loop: back to page 1, still offscreen
+  tlPreload(items[e], 0);
+  items[e].scrollIntoView({ behavior: 'smooth', block: 'start' }); tlAfter(ms); };
 function tlFire() {
   if (tlBlocked()) return;
   if (tlResync) {
@@ -157,6 +172,7 @@ const tlUser = () => { tlHold = Date.now() + 4000; tlResync = true; tlArm(); }; 
 ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, tlUser, { passive: true }));
 tlList.addEventListener('pointermove', e => e.pointerType === 'mouse' && tlUser()); // hovering photos holds it while the mouse moves
 ['focusin', 'focusout'].forEach(t => tlList.addEventListener(t, () => setTimeout(tlArm)));
+if (!reduce) { const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && tlReveal(e.target)), { threshold: .35 }); tlList.querySelectorAll('.tl-grid').forEach(g => io.observe(g)); }
 new IntersectionObserver(([e]) => { tlIn = e.isIntersecting; tlPlay.classList.toggle('show', tlIn); tlResync = true; tlArm(); }, { rootMargin: '0px 0px -40% 0px' }).observe(tlList);
 document.addEventListener('visibilitychange', tlArm);
 if (reduce) tlPlay.hidden = true;

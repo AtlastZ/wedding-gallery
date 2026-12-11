@@ -243,7 +243,9 @@ footer .credit{margin-top:1.5rem;font-size:.75rem;letter-spacing:.1em}
 .tl-toggle:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 /* a page is COLS x ROWS cells (see tlPages in main.js), rows capped so a page always fits on screen */
 .tl-grid{--g:1rem;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-flow:dense;gap:var(--g);grid-auto-rows:min(calc((100cqw - 3 * var(--g)) / 3),calc((100svh - 10rem) / 2 - var(--g)))}
-.tl-grid .tile{grid-row:auto}
+.tl-grid .tile{grid-row:auto;opacity:0;transform:translateY(28px);transition:opacity .9s calc(var(--d) * 90ms),transform .9s cubic-bezier(.2,.7,.2,1) calc(var(--d) * 90ms)}
+.tl-grid .tile.in{opacity:1;transform:none}
+.tl-grid .tile img{clip-path:none;filter:none;opacity:1} /* the tile itself fades; no blur pass while the page scrolls */
 .tl-grid .w2{grid-column:span 2}
 .tl-grid .feat{grid-column:span 2;grid-row:span 2}
 @media (max-width:800px){.timeline{padding:4rem 1rem}.tl-item{padding-left:2.5rem}.tl-grid{--g:.5rem;grid-template-columns:repeat(2,1fr);grid-auto-rows:min(calc((100cqw - var(--g)) / 1.5),calc((100svh - 9rem) / 3 - var(--g)))}}
