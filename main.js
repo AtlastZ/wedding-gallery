@@ -125,16 +125,19 @@ const tlPlay = document.getElementById('tl-play');
 let tlT, tlIn = false, tlStopped = false, tlHold = 0, tlDue = 0, tlResync = true, ce = -1, pg = 0, tlShown = '';
 // reveal once: tiles on the displayed page fade in when it comes into view (or on arrival), never hide and replay;
 // each image is decoded first so no blank tile fades in
+const tlSeen = g => { const r = g.getBoundingClientRect(); return (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height >= .7; };
 // resolves once every shown tile has finished fading in (fade .9 s after its --d delay)
 const tlReveal = grid => {
   grid.offsetWidth; // newly shown tiles need one style flush without .in, or they appear without the fade
   return Promise.all([...grid.querySelectorAll('.tile:not([hidden])')].map(t => t.rev ||= (() => {
     const img = t.querySelector('img'); img.loading = 'eager';
     const ready = img.complete ? Promise.resolve() : Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
-    return ready.then(() => { t.classList.add('in'); return new Promise(r => setTimeout(r, t.style.getPropertyValue('--d') * 90 + 950)); });
+    return ready.then(() => {
+      if (!tlSeen(grid)) { t.rev = null; return; } // scrolled past while the image loaded: stay hidden, reveal when it is back on screen
+      t.classList.add('in'); return new Promise(r => setTimeout(r, t.style.getPropertyValue('--d') * 90 + 950));
+    });
   })()));
 };
-const tlSeen = g => { const r = g.getBoundingClientRect(); return (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height >= .7; };
 const tlPreload = (it, p) => it?.querySelectorAll(`.tile[data-p="${p}"] img`).forEach(i => i.loading = 'eager');
 const tlSwap = (it, p) => { // put page p on display, unrevealed
   it.querySelectorAll('.tile').forEach(t => { t.hidden = +t.dataset.p !== p; t.classList.remove('in'); t.rev = null; });
