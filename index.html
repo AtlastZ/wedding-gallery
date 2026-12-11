@@ -11,11 +11,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Pinyon+Script&family=Prompt:wght@200;300;400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-<script>/* opening intro: first visit in this tab, motion allowed */
-try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('intro-seen')) document.documentElement.classList.add('intro-on'); } catch {}</script>
+<script>/* opening intro: first visit in this tab; reduced motion gets only the start screen */
+try { if (!sessionStorage.getItem('intro-seen')) document.documentElement.classList.add('intro-on', ...matchMedia('(prefers-reduced-motion: reduce)').matches ? ['intro-still'] : []); } catch {}</script>
 </head>
 <body>
-<div class="intro" id="intro">
+<div class="intro wait" id="intro">
+  <p class="i-start">แตะเพื่อเริ่ม</p>
   <div class="cam" aria-hidden="true"></div>
   <div class="slab" aria-hidden="true"><img src="images/thumb/10.jpg" alt=""><img src="images/thumb/04.jpg" alt=""><img src="images/thumb/27.jpg" alt=""></div>
   <p class="i-credits" aria-hidden="true"><span>17 · 01 · 2027</span><br>ครัวครบรส บุรีรมย์ การ์เด้น</p>
@@ -23,7 +24,6 @@ try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionSto
   <div class="i-title" aria-hidden="true">
     <div class="coin"><b>ว&amp;ต</b><b>ว&amp;ต</b></div>
     <p class="i-names">วาววา<span>&amp;</span>ตุ้ย</p>
-    <p class="i-tap">แตะเพื่อเข้าสู่งาน</p>
   </div>
   <button class="intro-skip" type="button" aria-label="ข้ามอินโทร">ข้าม</button>
 </div>

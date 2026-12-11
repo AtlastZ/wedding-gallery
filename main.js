@@ -2,7 +2,7 @@ const pad = i => String(i).padStart(2, '0');
 const all = [...Array.from({ length: 27 }, (_, i) => pad(i + 1)), '29', '32', '35', '37', '38', '40'];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// opening intro: <head> sets .intro-on on the first visit in a tab when motion is allowed;
+// opening intro: <head> sets .intro-on on the first visit in a tab (.intro-still under reduced motion);
 // it runs first so an error further down cannot leave the overlay stuck
 const intro = document.getElementById('intro');
 if (document.documentElement.classList.contains('intro-on')) {
@@ -12,14 +12,23 @@ if (document.documentElement.classList.contains('intro-on')) {
     const a = i * 2.4, r = 20 + (i % 5) * 9, z = -1100 + i * 100, near = z > 0;
     return `<i class="shard${near ? ' soft' : ''}" style="--x:${(Math.cos(a) * r).toFixed(1)}vw;--y:${(Math.sin(a) * r * .8).toFixed(1)}vh;--z:${z}px;--r:${i * 53 % 180 - 90}deg;--spin:${i % 2 ? 25 : -25}deg;--w:${near ? 18 : 4 + i % 3}px;--h:${140 + i * 37 % 220}px;--o:${near ? .5 : .55 + i % 3 * .15}"></i>`;
   }).join('');
+  const root = document.documentElement, still = root.classList.contains('intro-still');
+  let done;
   const enter = () => {
     if (intro.classList.contains('out')) return;
-    clearTimeout(auto); removeEventListener('keydown', key);
-    intro.classList.add('out'); document.documentElement.classList.remove('intro-on');
+    clearTimeout(done); removeEventListener('keydown', key);
+    root.classList.remove('intro-on');
+    still ? intro.remove() : intro.classList.add('out');
   };
-  const key = e => (e.key === 'Escape' || e.key === 'Enter') && enter();
-  const auto = setTimeout(enter, 10000); // 7 s of acts + 3 s hold
-  intro.addEventListener('click', enter); addEventListener('keydown', key);
+  // the first tap also starts the music (the bgm first-gesture listener sees the same event)
+  const start = e => {
+    if (!intro.classList.contains('wait')) return enter();
+    intro.classList.remove('wait');
+    if (still || e.target.closest?.('.intro-skip')) return enter();
+    done = setTimeout(enter, 7500); // end of act 3, then straight into the hero
+  };
+  const key = e => (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') && start(e);
+  intro.addEventListener('click', start); addEventListener('keydown', key);
   intro.addEventListener('animationend', e => e.animationName === 'iOut' && intro.remove());
 } else intro.remove();
 

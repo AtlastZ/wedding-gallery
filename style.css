@@ -36,14 +36,10 @@ h1 .amp{font:400 clamp(3rem,8vw,6rem)/1 "Pinyon Script",cursive;color:var(--pink
 
 /* story: floating 3D frames */
 .story{display:grid;grid-template-columns:1.1fr 1fr;gap:4rem;align-items:center;max-width:1200px;margin:0 auto;padding:8rem 1.5rem}
-.story-frames{position:relative;height:620px;perspective:1200px}
-.frame{position:absolute;width:52%;box-shadow:0 30px 60px -20px rgba(0,0,0,.8),0 0 60px -20px rgba(226,114,143,.45);border:8px solid var(--white);transition:transform .6s}
+.story-frames{display:flex;gap:1rem;align-items:center}
+.frame{flex:1;min-width:0;box-shadow:0 30px 60px -20px rgba(0,0,0,.8),0 0 60px -20px rgba(226,114,143,.45);border:8px solid var(--white);transition:transform .6s}
 .frame img{aspect-ratio:2/3;object-fit:cover}
-.f1{left:0;top:4%;transform:rotateY(18deg) rotateZ(-4deg)}
-.f2{left:24%;top:16%;z-index:2;transform:translateZ(80px)}
-.f3{right:0;top:0;transform:rotateY(-18deg) rotateZ(4deg)}
-.story-frames:hover .frame.reveal.in.f1{transform:rotateY(8deg) translateX(-20px)}
-.story-frames:hover .frame.reveal.in.f3{transform:rotateY(-8deg) translateX(20px)}
+.frame.reveal.in:hover{transform:translateY(-8px)}
 .story-copy p:last-child{margin-top:1.5rem;color:var(--smoke);max-width:34ch}
 
 /* 3D ring carousel */
@@ -138,17 +134,15 @@ footer .credit{margin-top:1.5rem;font-size:.75rem;letter-spacing:.1em}
 .reveal{opacity:0;transform:translateY(60px) rotateX(12deg);transition:opacity 1.2s,transform 1.2s cubic-bezier(.2,.7,.2,1)}
 .reveal.in{opacity:1;transform:none}
 .frame.reveal.in{transition:transform .6s,opacity 1.2s}
-.frame.reveal.in.f1{transform:rotateY(18deg) rotateZ(-4deg)}
 .tilt.in{transition:transform .2s}
 [data-n]:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
-.frame.reveal.in.f2{transform:translateZ(80px)}
-.frame.reveal.in.f3{transform:rotateY(-18deg) rotateZ(4deg)}
 
 @media (max-width:800px){
   .gallery{--c:calc((100cqw - var(--g)) / 2);grid-template-columns:repeat(2,1fr)}
   .tile.wide.feature{grid-column:span 2;grid-row:span 2}
   .story{grid-template-columns:1fr;padding:5rem 1rem;gap:2rem}
-  .story-frames{height:110vw}
+  .story-frames{gap:.6rem}
+  .frame{border-width:5px}
   .ring{width:150px;height:225px}
   .interlude-strip{flex-wrap:wrap}
   .interlude-strip figure{flex:0 0 calc(50% - .6rem)}
@@ -208,7 +202,11 @@ footer .credit{margin-top:1.5rem;font-size:.75rem;letter-spacing:.1em}
 .i-names{display:flex;flex-direction:column;align-items:center;font:200 clamp(3rem,10vw,7rem)/1 var(--thai);letter-spacing:.05em;color:var(--white);
   text-shadow:0 0 24px rgba(242,167,187,.9),0 0 60px rgba(226,114,143,.6)}
 .i-names span{font:400 .8em/1 "Pinyon Script",cursive;color:var(--pink);margin:-.05em 0}
-.i-tap{font:300 .95rem var(--thai);letter-spacing:.2em;color:var(--blush);animation:iShow .6s 7s both,pulse 1.8s 7.6s ease-in-out infinite}
+.intro.wait *,.intro.wait::after{animation-play-state:paused}
+.i-start{display:none;position:absolute;inset:0;z-index:2;place-items:center;font:300 .95rem var(--thai);letter-spacing:.3em;color:var(--pink);
+  text-shadow:0 0 14px rgba(242,167,187,.9);animation:pulse 2.2s ease-in-out infinite}
+.intro.wait .i-start{display:grid}
+.intro.wait .i-start{animation-play-state:running}
 .intro-skip{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:2;padding:.45rem 1.1rem;border:1px solid rgba(242,167,187,.5);border-radius:99px;
   background:rgba(13,11,12,.4);color:var(--blush);font:300 .9rem var(--thai);letter-spacing:.15em;cursor:pointer}
 .intro-skip:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
