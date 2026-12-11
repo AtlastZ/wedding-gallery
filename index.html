@@ -57,11 +57,22 @@ try { if (!sessionStorage.getItem('intro-seen')) document.documentElement.classL
 </section>
 
 <section class="timeline" id="journey" aria-labelledby="journey-title">
-  <p class="kicker center">Our Journey</p>
-  <h2 class="center" id="journey-title">เส้นทาง<em>ของเรา</em></h2>
-  <ol class="tl-list" id="tl-list">
-    <li class="tl-item tl-end reveal"><p class="tl-card tl-text"><time class="tl-date" datetime="2027-01-17">17 ม.ค. 2570</time><span>วันของเรา</span></p></li>
-  </ol>
+  <div class="tl-pin">
+    <p class="kicker center">Our Journey</p>
+    <h2 class="center" id="journey-title">เส้นทาง<em>ของเรา</em></h2>
+    <div class="tl-show" id="tl-show" role="region" aria-roledescription="carousel" aria-label="ความทรงจำเรียงตามวันที่">
+      <div class="tl-head"><span class="tl-date" id="tl-date"></span><span class="tl-cap" id="tl-cap"></span><span class="tl-count" id="tl-count"></span></div>
+      <div class="tl-bar" aria-hidden="true"><i id="tl-bar"></i></div>
+      <div class="tl-view" id="tl-view"><div class="tl-strip" id="tl-strip"></div></div>
+      <div class="tl-ctrl">
+        <button type="button" data-go="-ev" aria-label="ความทรงจำก่อนหน้า">«</button>
+        <button type="button" data-go="-1" aria-label="รูปก่อนหน้า">‹</button>
+        <button type="button" id="tl-play" aria-label="หยุดเล่นอัตโนมัติ">❚❚</button>
+        <button type="button" data-go="1" aria-label="รูปถัดไป">›</button>
+        <button type="button" data-go="ev" aria-label="ความทรงจำถัดไป">»</button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <section class="ring-section" aria-label="ภาพไฮไลต์">
