@@ -156,3 +156,23 @@ const tick = () => {
     (past ? '<div style="align-self:end">ที่เราได้แต่งงานกัน ♡</div>' : '');
 };
 tick(); setInterval(tick, 30000);
+
+/* background music: browsers block audible autoplay, so start on the first tap/key unless muted before */
+const bgm = document.getElementById('bgm'), bgmBtn = document.getElementById('bgmToggle');
+bgm.volume = 0.4;
+let bgmMuted = false;
+try { bgmMuted = localStorage.getItem('bgm-muted') === '1'; } catch {}
+const bgmShow = on => { bgmBtn.setAttribute('aria-pressed', on); bgmBtn.setAttribute('aria-label', on ? 'ปิดเพลง' : 'เปิดเพลง'); };
+const bgmPlay = () => bgm.play().then(() => bgmShow(true), () => bgmShow(false));
+bgm.addEventListener('pause', () => bgmShow(false));
+bgmBtn.addEventListener('click', () => {
+  bgmMuted = !bgm.paused;
+  try { localStorage.setItem('bgm-muted', bgmMuted ? '1' : '0'); } catch {}
+  bgmMuted ? bgm.pause() : bgmPlay();
+});
+const bgmFirst = e => {
+  if (e.target === bgmBtn) return; // the button's own click handles it
+  removeEventListener('pointerdown', bgmFirst); removeEventListener('keydown', bgmFirst);
+  if (!bgmMuted && bgm.paused) bgmPlay();
+};
+addEventListener('pointerdown', bgmFirst); addEventListener('keydown', bgmFirst);

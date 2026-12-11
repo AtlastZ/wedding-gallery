@@ -160,3 +160,15 @@ footer .muted{color:var(--smoke)}
   *,*::before,*::after{animation:none!important;transition:none!important}
   .hero-text *,.reveal{opacity:1!important;transform:none}
 }
+
+/* background music toggle (below lightbox, above grain) */
+.bgm-toggle{position:fixed;right:18px;bottom:18px;z-index:60;width:46px;height:46px;border-radius:50%;
+  border:1px solid rgba(242,167,187,.45);background:rgba(23,18,26,.7);backdrop-filter:blur(8px);
+  color:var(--pink);font:400 1.25rem/1 var(--serif);cursor:pointer;display:grid;place-items:center;
+  transition:background .3s,transform .3s}
+.bgm-toggle:hover{background:rgba(42,24,32,.9);transform:scale(1.06)}
+.bgm-toggle:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.bgm-toggle[aria-pressed="false"]{color:var(--smoke);text-decoration:line-through}
+.bgm-toggle[aria-pressed="true"]{animation:bgmPulse 2.4s ease-in-out infinite}
+@keyframes bgmPulse{50%{box-shadow:0 0 0 8px rgba(242,167,187,0)}0%,100%{box-shadow:0 0 0 0 rgba(242,167,187,.35)}}
+@media (prefers-reduced-motion:reduce){.bgm-toggle[aria-pressed="true"]{animation:none}.bgm-toggle:hover{transform:none}}
