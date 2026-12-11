@@ -223,30 +223,27 @@ footer .credit{margin-top:1.5rem;font-size:.75rem;letter-spacing:.1em}
 @keyframes glint{to{transform:translateX(450%) skewX(-20deg)}}
 @keyframes spin{to{transform:rotateY(360deg)}}
 
-/* love-story timeline: a full-screen show pinned while the page scrolls past; only transform/opacity animate */
-.timeline{height:150svh}
-.tl-pin{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;justify-content:center;gap:1rem;padding:3rem 0 2rem;overflow:hidden}
-.tl-show{display:flex;flex-direction:column;gap:1rem;flex:1;min-height:0;max-height:760px}
-.tl-head{display:grid;justify-items:center;gap:.1rem;padding:0 1.5rem;text-align:center;min-height:5.2rem}
-.tl-head .tl-date{font:400 .95rem var(--thai);letter-spacing:.06em;color:var(--pink)}
-.tl-cap{font:300 clamp(1.1rem,2.6vw,1.5rem)/1.4 var(--thai);color:var(--white)}
-.tl-count{font:italic 300 1rem var(--serif);letter-spacing:.2em;color:var(--smoke)}
-.tl-bar{width:min(320px,60vw);height:2px;margin:0 auto;background:rgba(242,167,187,.18);overflow:hidden}
-.tl-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--rose),var(--gold));transform-origin:0 50%;transition:transform .6s}
-.tl-view{flex:1;min-height:0;overflow:clip;touch-action:pan-y}
-.tl-strip{display:flex;align-items:center;gap:1rem;height:100%;padding:1rem 0;will-change:transform;transition:transform 1.2s cubic-bezier(.45,.05,.2,1)}
-.tl-strip>*{flex:none;height:100%;margin:0;border-radius:14px;overflow:hidden;opacity:.4;transform:scale(.9);transition:opacity .9s,transform .9s}
-.tl-strip>.on{opacity:1;transform:none;box-shadow:0 0 0 1px rgba(242,167,187,.35),0 20px 50px rgba(0,0,0,.6),0 0 40px rgba(226,114,143,.25)}
-.tl-strip figure{background:var(--plum);cursor:zoom-in}
-.tl-strip img{width:100%;height:100%;object-fit:cover}
-.tl-strip .tl-first{margin-left:3rem} /* gap between moments */
-.tl-endslide{display:grid;place-content:center;gap:.4rem;aspect-ratio:3/4;padding:2rem;text-align:center;
-  background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 60%),var(--night);border:1px solid rgba(232,196,138,.5)}
-.tl-endslide time{color:var(--gold);font:400 1rem var(--thai)}
-.tl-endslide span{font:italic 300 2.2rem var(--serif);color:var(--pink)}
-.tl-ctrl{display:flex;justify-content:center;gap:.6rem}
-.tl-ctrl button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(242,167,187,.35);background:rgba(23,18,26,.8);color:var(--blush);font:400 1.1rem/1 var(--thai);cursor:pointer}
-.tl-ctrl button:hover{border-color:var(--pink)}
-.tl-ctrl button:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
-@media (max-width:800px){.tl-pin{padding:2rem 0 1.5rem}.tl-view{max-height:100vw}.tl-strip .tl-first{margin-left:1.5rem}.tl-ctrl{gap:.4rem}.tl-ctrl button{width:40px;height:40px}}
-@media (prefers-reduced-motion:reduce){.tl-strip,.tl-strip>*,.tl-bar i{transition:none}}
+/* love-story timeline: glowing rose-gold line on the left, one section per moment with a bento grid (the gallery's tiles) */
+.timeline{max-width:1300px;margin:0 auto;padding:6rem 1.5rem}
+.tl-list{list-style:none;position:relative;margin:3rem 0 0;padding:0}
+.tl-list::before{content:"";position:absolute;left:14px;top:0;bottom:2.5rem;width:2px;background:linear-gradient(var(--rose),var(--pink) 70%,var(--gold));box-shadow:0 0 12px var(--rose)}
+.tl-item{position:relative;padding:0 0 4.5rem 3.5rem;scroll-margin-top:1.5rem;container-type:inline-size}
+.tl-item::before{content:"";position:absolute;top:.55rem;left:7px;width:14px;height:14px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 4px rgba(242,167,187,.18),0 0 14px var(--pink)}
+.tl-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem 1rem;margin:0 0 1.2rem}
+.tl-text .tl-date{font:400 .95rem var(--thai);letter-spacing:.06em;color:var(--pink)}
+.tl-page{font:italic 300 .95rem var(--serif);letter-spacing:.2em;color:var(--smoke)}
+.tl-cap{flex-basis:100%;font:300 clamp(1.1rem,2.4vw,1.45rem)/1.4 var(--thai);color:var(--white)}
+.tl-item.tl-end{padding-bottom:0}
+.tl-item.tl-end::before{background:var(--gold);box-shadow:0 0 0 5px rgba(232,196,138,.2),0 0 20px var(--gold)}
+.tl-end .tl-text .tl-date{color:var(--gold)}
+.tl-end .tl-cap{font:italic 300 2.2rem var(--serif);color:var(--pink)}
+/* WCAG 2.2.2: a lasting stop for the auto-scroll, on screen only while the timeline is */
+.tl-toggle{position:fixed;left:1rem;bottom:1rem;z-index:50;padding:.55rem 1.1rem;border-radius:999px;font:400 .9rem var(--thai);color:var(--blush);background:rgba(23,18,26,.85);border:1px solid rgba(242,167,187,.4);cursor:pointer;visibility:hidden;opacity:0;transition:opacity .4s,visibility .4s}
+.tl-toggle.show{visibility:visible;opacity:1}
+.tl-toggle:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+/* a page is COLS x ROWS cells (see tlPages in main.js), rows capped so a page always fits on screen */
+.tl-grid{--g:1rem;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-flow:dense;gap:var(--g);grid-auto-rows:min(calc((100cqw - 3 * var(--g)) / 3),calc((100svh - 10rem) / 2 - var(--g)))}
+.tl-grid .tile{grid-row:auto}
+.tl-grid .w2{grid-column:span 2}
+.tl-grid .feat{grid-column:span 2;grid-row:span 2}
+@media (max-width:800px){.timeline{padding:4rem 1rem}.tl-item{padding-left:2.5rem}.tl-grid{--g:.5rem;grid-template-columns:repeat(2,1fr);grid-auto-rows:min(calc((100cqw - var(--g)) / 1.5),calc((100svh - 9rem) / 3 - var(--g)))}}

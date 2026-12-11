@@ -86,78 +86,86 @@ stage.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.delta
   requestAnimationFrame(spin);
 })();
 
-// timeline show: every photo in date order, one at a time; all of a moment before the next, then loop
+// timeline: one section per moment on the line; auto-play reveals each page of its photos, then scrolls on to the next moment, and loops
 const tlSize = new Map(TIMELINE.flatMap(e => e.size.map((s, k) => [`${e.id}-${k + 1}`, s])));
 const src = (n, kind) => tlSize.has(n) ? `images/tl/${kind}/${n}.webp` : `images/${kind}/${n}.jpg`;
 const tlPhotos = id => TIMELINE.find(e => e.id === id).size.map((_, k) => `${id}-${k + 1}`);
-const flat = TIMELINE.flatMap(e => e.size.map(([w, h], k) => ({ n: `${e.id}-${k + 1}`, e, k, w, h })));
-const END = flat.length; // index of the closing "our day" slide
-const tlShow = document.getElementById('tl-show'), tlView = document.getElementById('tl-view'), tlStrip = document.getElementById('tl-strip');
-const tlPlay = document.getElementById('tl-play'), $ = id => document.getElementById(id);
-tlStrip.innerHTML = flat.map(p => `<figure data-n="${p.n}" data-ev="${p.e.id}"${p.k ? '' : ' class="tl-first"'} style="aspect-ratio:${p.w}/${p.h}" tabindex="-1" role="button" aria-label="เปิดรูป ${p.e.date} รูปที่ ${p.k + 1}"><img alt="" loading="lazy" decoding="async" draggable="false"></figure>`).join('') +
-  '<div class="tl-endslide tl-first"><time datetime="2027-01-17">17 ม.ค. 2570</time><span>วันของเรา ♡</span></div>';
-const slides = [...tlStrip.children];
-let tlCur = 0, tlT, tlIn = false, tlHold = 0, tlStopped = false, tlMouse = false, tlW = 0;
-const tlLoaded = new Set();
-const tlGo = (i, glide = !reduce) => {
-  const wrap = i > END || i < 0;
-  i = (i + END + 1) % (END + 1);
-  const near = new Set(); // only the photos around the current one keep a src, so 292 never pile up in memory
-  for (let j = i - 2; j <= i + 3; j++) near.add((j + END + 1) % (END + 1));
-  tlLoaded.forEach(j => near.has(j) || (slides[j].querySelector('img').removeAttribute('src'), tlLoaded.delete(j)));
-  near.forEach(j => { if (j < END && !tlLoaded.has(j)) { slides[j].querySelector('img').src = src(flat[j].n, 'full'); tlLoaded.add(j); } });
-  const p = flat[i]; // text first: a caption that wraps changes the strip's height before it is measured
-  $('tl-date').textContent = p ? p.e.date : '17 ม.ค. 2570';
-  $('tl-cap').textContent = p ? p.e.cap : 'วันของเรา';
-  $('tl-count').textContent = p ? `${p.k + 1} / ${p.e.size.length}` : '';
-  $('tl-bar').style.transform = `scaleX(${p ? (p.k + 1) / p.e.size.length : 1})`;
-  const refocus = slides.includes(document.activeElement);
-  slides[tlCur].classList.remove('on'); slides[tlCur].tabIndex = -1;
-  const s = slides[i]; s.classList.add('on'); s.tabIndex = i < END ? 0 : -1;
-  if (refocus) s.focus({ preventScroll: true }); // keyboard focus follows the photo on screen
-  tlCur = i;
-  if (!glide || wrap) tlStrip.style.transition = 'none';
-  tlStrip.style.transform = `translate3d(${tlView.clientWidth / 2 - s.offsetLeft - s.offsetWidth / 2}px,0,0)`;
-  if (!glide || wrap) { tlStrip.offsetWidth; tlStrip.style.transition = ''; } // apply the jump before re-enabling the glide
-  if (wrap && glide) tlView.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700 });
+const tlList = document.getElementById('tl-list');
+const phone = matchMedia('(max-width:800px)').matches; // shortcut: layout is picked once at load, a rotate across the breakpoint keeps it
+const COLS = phone ? 2 : 4, ROWS = phone ? 3 : 2;
+// pack a moment's photos into screen-sized pages (COLS x ROWS cells) the way grid-auto-flow:dense fills them:
+// each desktop page opens with a big 2x2 tile, landscape photos take 2 cells, portrait 1
+const tlPages = size => {
+  let page = -1, free = [];
+  return size.map(([w, h]) => {
+    const span = w > h ? 2 : 1;
+    let r = free.findIndex(f => f >= span);
+    if (r < 0) {
+      page++; free = Array(ROWS).fill(COLS);
+      if (!phone) { free[0] = free[1] = COLS - 2; return { page, cls: 'feat' }; }
+      r = 0;
+    }
+    free[r] -= span;
+    return { page, cls: span === 2 ? 'w2' : '' };
+  });
 };
-const tlPaused = () => !lb.hidden || tlStrip.querySelector(':focus-visible') || tlMouse && tlView.matches(':hover');
-const tlPlan = () => {
-  clearTimeout(tlT);
-  if (reduce || tlStopped || !tlIn || document.hidden || tlPaused()) return;
-  const base = tlCur === END || flat[tlCur].k === 0 ? 3500 : 2500; // a new moment holds its title a second longer
-  tlT = setTimeout(() => { if (!tlPaused()) tlGo(tlCur + 1); tlPlan(); }, Math.max(tlHold - Date.now(), base));
+console.assert(JSON.stringify(tlPages([[4, 3], [3, 4], [3, 4], [4, 3], [3, 4]]).map(t => t.page)) === '[0,0,0,0,1]', 'tlPages');
+tlList.insertAdjacentHTML('afterbegin', TIMELINE.map(({ id, date, cap, size }) => {
+  const lay = tlPages(size), pages = lay.at(-1).page + 1;
+  return `<li class="tl-item" data-pages="${pages}"><p class="tl-text"><span class="tl-date">${date}</span>${pages > 1 && !reduce ? `<span class="tl-page">1 / ${pages}</span>` : ''}<span class="tl-cap">${cap}</span></p><div class="tl-grid">` +
+    lay.map(({ page, cls }, k) => {
+      const shown = !page || reduce; // reduced motion: no paging, every photo at once
+      return `<figure data-n="${id}-${k + 1}" data-ev="${id}" data-p="${page}" class="tile ${cls}${shown ? ' in' : ''}" style="--d:${(k - lay.findIndex(t => t.page === page)) * 4}"${shown ? '' : ' hidden'} tabindex="0" role="button" aria-label="เปิดรูป ${date} รูปที่ ${k + 1}"><img src="${src(`${id}-${k + 1}`, 'thumb')}" alt="" loading="lazy" decoding="async"></figure>`;
+    }).join('') + '</div></li>';
+}).join(''));
+const items = [...tlList.children], END = items.length - 1; // the last item is the "our day" node
+const tlPlay = document.getElementById('tl-play');
+// one timer: show the current page, hold, then the next page or the next moment; a person's input holds it 4 s,
+// after which it carries on from the moment nearest the middle of the screen
+let tlT, tlIn = false, tlStopped = false, tlHold = 0, tlDue = 0, tlResync = true, ce = -1, pg = 0, tlShown = '';
+const tlShowPage = () => {
+  const it = items[ce], grid = it.querySelector('.tl-grid');
+  tlShown = `${ce}:${pg}`;
+  if (!grid) return 3000; // the end node just holds
+  const tiles = [...grid.children];
+  tiles.forEach(t => { t.hidden = true; t.classList.remove('in'); });
+  grid.offsetWidth; // tiles must be displayed without .in for one style flush, or the reveal does not replay
+  tiles.forEach(t => t.hidden = +t.dataset.p !== pg);
+  grid.offsetWidth;
+  tiles.forEach(t => t.hidden || t.classList.add('in'));
+  const pc = it.querySelector('.tl-page'); if (pc) pc.textContent = `${pg + 1} / ${it.dataset.pages}`;
+  return grid.querySelectorAll('.tile:not([hidden])').length * 360 + 4100; // reveal, then 3 s
 };
-const tlUser = i => { tlHold = Date.now() + 4000; tlGo(i); tlPlan(); }; // a person's move holds the show for 4 s
-const tlEvent = d => { // first photo of the next / current-or-previous moment
-  if (d > 0) { let j = tlCur + 1; while (j < END && flat[j].k) j++; return j; }
-  let j = tlCur === END ? END - 1 : tlCur - (flat[tlCur].k ? 0 : 1);
-  if (j < 0) return END; while (j > 0 && flat[j].k) j--; return j;
-};
-tlShow.querySelector('.tl-ctrl').addEventListener('click', e => {
-  const g = e.target.closest('[data-go]')?.dataset.go; if (!g) return;
-  tlUser(g === 'ev' ? tlEvent(1) : g === '-ev' ? tlEvent(-1) : tlCur + +g);
-});
+const tlNearest = () => { let b = 0; items.forEach((el, i) => el.getBoundingClientRect().top < innerHeight / 2 && (b = i)); return b; };
+const tlBlocked = () => reduce || tlStopped || !tlIn || document.hidden || !lb.hidden || tlList.querySelector(':focus-visible');
+const tlArm = () => { clearTimeout(tlT); if (!tlBlocked()) tlT = setTimeout(tlFire, Math.max(tlDue, tlHold) - Date.now()); };
+const tlAfter = ms => { tlDue = Date.now() + ms; tlArm(); };
+const tlGoTo = (e, ms = 1200) => { ce = e; pg = 0; items[e].scrollIntoView({ behavior: 'smooth', block: 'start' }); tlAfter(ms); };
+function tlFire() {
+  if (tlBlocked()) return;
+  if (tlResync) {
+    tlResync = false;
+    const e = tlNearest();
+    if (e === END && ce !== END) return; // a person scrolled to the end: stay put, only the show itself loops
+    if (e !== ce) return tlGoTo(e);
+  }
+  if (tlShown !== `${ce}:${pg}`) return tlAfter(tlShowPage());
+  if (+items[ce].dataset.pages > pg + 1) { pg++; return tlAfter(tlShowPage()); }
+  ce === END ? tlGoTo(0, 2500) : tlGoTo(ce + 1); // the loop back is a long scroll
+}
+const tlUser = () => { tlHold = Date.now() + 4000; tlResync = true; tlArm(); }; // a person's touch, scroll or key
+['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, tlUser, { passive: true }));
+tlList.addEventListener('pointermove', e => e.pointerType === 'mouse' && tlUser()); // hovering photos holds it while the mouse moves
+['focusin', 'focusout'].forEach(t => tlList.addEventListener(t, () => setTimeout(tlArm)));
+new IntersectionObserver(([e]) => { tlIn = e.isIntersecting; tlPlay.classList.toggle('show', tlIn); tlResync = true; tlArm(); }, { rootMargin: '0px 0px -40% 0px' }).observe(tlList);
+document.addEventListener('visibilitychange', tlArm);
 if (reduce) tlPlay.hidden = true;
 tlPlay.addEventListener('click', () => {
   tlStopped = !tlStopped;
-  tlPlay.textContent = tlStopped ? '▶' : '❚❚'; tlPlay.setAttribute('aria-label', tlStopped ? 'เล่นอัตโนมัติ' : 'หยุดเล่นอัตโนมัติ');
-  tlPlan();
+  tlPlay.setAttribute('aria-pressed', tlStopped);
+  tlPlay.textContent = tlStopped ? '▶ เลื่อนอัตโนมัติ' : '❚❚ หยุดเลื่อน';
+  tlArm();
 });
-let tlX = null, tlSwiped = false;
-tlView.addEventListener('pointerdown', e => { tlX = e.clientX; tlSwiped = false; });
-['pointerenter', 'pointerleave'].forEach(t => tlView.addEventListener(t, e => tlMouse = e.pointerType === 'mouse')); // a touch leaves :hover stuck
-tlView.addEventListener('pointerup', e => {
-  if (tlX === null) return; const d = e.clientX - tlX; tlX = null;
-  if (Math.abs(d) > 40) { tlSwiped = true; tlUser(tlCur + (d < 0 ? 1 : -1)); } else { tlHold = Date.now() + 4000; tlPlan(); }
-});
-tlView.addEventListener('click', e => tlSwiped && (e.stopPropagation(), tlSwiped = false), true); // a swipe is not a tap
-tlShow.addEventListener('keydown', e => lb.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && tlUser(tlCur + (e.key === 'ArrowRight' ? 1 : -1)));
-['pointerenter', 'pointerleave', 'focusin', 'focusout'].forEach(t => tlShow.addEventListener(t, () => setTimeout(tlPlan)));
-new IntersectionObserver(([e]) => { tlIn = e.intersectionRatio >= .4; tlPlan(); }, { threshold: [0, .4] }).observe(tlShow);
-document.addEventListener('visibilitychange', tlPlan);
-addEventListener('resize', () => tlW !== (tlW = innerWidth) && tlGo(tlCur, false)); // ignore the phone URL bar's height-only resizes
-tlW = innerWidth; tlGo(0, false);
 
 // lightbox
 const lb = document.getElementById('lightbox'), lbImg = lb.querySelector('.lb-photo');
@@ -195,7 +203,7 @@ const openFrom = f => {
   lb.classList.toggle('morph', !!morph);
   if (morph) { thumb.style.viewTransitionName = 'photo'; document.startViewTransition(open); } else open();
 };
-const hide = () => { lb.hidden = true; document.body.style.overflow = ''; opener?.focus(); tlPlan(); };
+const hide = () => { lb.hidden = true; document.body.style.overflow = ''; opener?.focus(); tlUser(); };
 document.addEventListener('click', e => {
   const f = e.target.closest('figure[data-n]');
   if (f && !(f.parentElement === ring && moved > 5)) openFrom(f);
