@@ -193,16 +193,19 @@ bgm.volume = 0.4;
 let bgmMuted = false;
 try { bgmMuted = localStorage.getItem('bgm-muted') === '1'; } catch {}
 const bgmShow = on => { bgmBtn.setAttribute('aria-pressed', on); bgmBtn.setAttribute('aria-label', on ? 'ปิดเพลง' : 'เปิดเพลง'); };
-const bgmPlay = () => bgm.play().then(() => bgmShow(true), () => bgmShow(false));
+const bgmPlay = () => bgm.play().then(() => bgmShow(true), err => { console.warn('bgm: play() was blocked', err); bgmShow(false); });
 bgm.addEventListener('pause', () => bgmShow(false));
 bgmBtn.addEventListener('click', () => {
   bgmMuted = !bgm.paused;
   try { localStorage.setItem('bgm-muted', bgmMuted ? '1' : '0'); } catch {}
   bgmMuted ? bgm.pause() : bgmPlay();
 });
+// a touch pointerdown is not a user activation on phones, so iOS and Android refuse play() there;
+// touchend, click and keydown are. Keep listening until playback really starts.
+const firstEvents = ['touchend', 'click', 'keydown'];
 const bgmFirst = e => {
-  if (e.target === bgmBtn) return; // the button's own click handles it
-  removeEventListener('pointerdown', bgmFirst); removeEventListener('keydown', bgmFirst);
-  if (!bgmMuted && bgm.paused) bgmPlay();
+  if (e.target === bgmBtn || bgmMuted || !bgm.paused) return; // the button's own click handles it
+  bgmPlay();
 };
-addEventListener('pointerdown', bgmFirst); addEventListener('keydown', bgmFirst);
+bgm.addEventListener('playing', () => firstEvents.forEach(t => removeEventListener(t, bgmFirst)), { once: true });
+firstEvents.forEach(t => addEventListener(t, bgmFirst));
