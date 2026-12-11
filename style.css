@@ -1,6 +1,6 @@
 :root{
   --black:#0d0b0c; --night:#17121a; --plum:#2a1820;
-  --pink:#f2a7bb; --rose:#e2728f; --blush:#f8d7df;
+  --pink:#f2a7bb; --gold:#e8c48a; --rose:#e2728f; --blush:#f8d7df;
   --white:#fbf8f6; --smoke:#bdb3b7; --ink:#1c1719;
   --serif:"Cormorant Garamond",serif; --thai:"Prompt",sans-serif;
 }
@@ -222,3 +222,36 @@ footer .credit{margin-top:1.5rem;font-size:.75rem;letter-spacing:.1em}
 @keyframes dim{to{opacity:.4}}
 @keyframes glint{to{transform:translateX(450%) skewX(-20deg)}}
 @keyframes spin{to{transform:rotateY(360deg)}}
+
+/* love-story timeline: glowing rose-gold line, glass cards alternating sides (no backdrop-filter, it janked before) */
+.timeline{max-width:1100px;margin:0 auto;padding:6rem 1.5rem}
+.tl-list{list-style:none;position:relative;margin:3rem 0 0;padding:0}
+.tl-list::before{content:"";position:absolute;left:50%;top:0;bottom:2.5rem;width:2px;transform:translateX(-50%);background:linear-gradient(var(--rose),var(--pink) 70%,var(--gold));box-shadow:0 0 12px var(--rose)}
+.tl-item{position:relative;width:50%;padding:0 2.5rem 3rem 0}
+.tl-item:nth-child(even){margin-left:50%;padding:0 0 3rem 2.5rem}
+.tl-item+.tl-item{margin-top:-15rem} /* zigzag: each card starts halfway down the one before */
+.tl-item::before{content:"";position:absolute;top:1.5rem;right:-7px;width:14px;height:14px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 4px rgba(242,167,187,.18),0 0 14px var(--pink)}
+.tl-item:nth-child(even)::before{right:auto;left:-7px}
+.tl-card{display:block;max-width:400px;margin:0 0 0 auto;padding:.7rem;border-radius:18px;cursor:zoom-in;
+  background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 60%),var(--night);
+  border:1px solid rgba(242,167,187,.22);box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.tl-item:nth-child(even) .tl-card{margin:0 auto 0 0}
+.tl-photo{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--plum)}
+.tl-photo img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.tl-card:hover .tl-photo img{transform:scale(1.05)}}
+.tl-more{position:absolute;right:.6rem;bottom:.6rem;padding:.15rem .7rem;border-radius:999px;font:500 .85rem var(--thai);color:var(--blush);background:rgba(13,11,12,.72);border:1px solid rgba(242,167,187,.4)}
+.tl-text{display:grid;gap:.25rem;padding:.9rem .4rem .3rem}
+.tl-text .tl-date{font:400 .9rem var(--thai);letter-spacing:.06em;color:var(--pink)}
+.tl-text span{font:300 1.05rem/1.5 var(--thai);color:var(--white)}
+.tl-item.tl-end{width:auto;margin:0;padding:1rem 0 0;text-align:center}
+.tl-item.tl-end::before{top:-.4rem;left:50%;right:auto;transform:translateX(-50%);background:var(--gold);box-shadow:0 0 0 5px rgba(232,196,138,.2),0 0 20px var(--gold)}
+.tl-end .tl-card{display:inline-grid;margin:0;padding:1rem 2.2rem;cursor:default;border-color:rgba(232,196,138,.5);box-shadow:0 0 34px rgba(226,114,143,.3)}
+@media (max-width:800px){
+  .timeline{padding:4rem 1rem}
+  .tl-list::before{left:14px}
+  .tl-item,.tl-item:nth-child(even),.tl-item+.tl-item{width:auto;margin:0;padding:0 0 2rem 2.5rem}
+  .tl-item::before,.tl-item:nth-child(even)::before{left:7px;right:auto}
+  .tl-card,.tl-item:nth-child(even) .tl-card{margin:0}
+  .tl-item.tl-end{padding:.5rem 0 0 2.5rem;text-align:left}
+  .tl-item.tl-end::before{left:7px;transform:none}
+}
