@@ -147,7 +147,7 @@ const tlSwap = (it, p) => { // put page p on display, unrevealed
 const tlShowPage = () => {
   const it = items[ce], grid = it.querySelector('.tl-grid');
   tlShown = `${ce}:${pg}`;
-  if (!grid) return tlAfter(3000); // the end node just holds
+  if (!grid) return tlAfter(60000); // the end node: wait a minute before the show loops back to the start
   if (+it.dataset.on !== pg) tlSwap(it, pg);
   tlPreload(it, pg + 1); tlPreload(items[ce + 1], 0);
   // the 3 s hold starts only when the last tile has finished fading in; the reveal waits until 70% of the grid is on screen
