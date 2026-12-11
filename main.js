@@ -24,7 +24,13 @@ filterBtns.forEach(b => b.addEventListener('click', () => {
                { transformOrigin: '0 0', transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
   });
 }));
-const tileIO = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), tileIO.unobserve(e.target))), { threshold: .15 });
+// one light sweep across a card the first time it is revealed
+const flash = (el, delay) => {
+  if (reduce) return;
+  const f = document.createElement('i'); f.className = 'flash'; f.setAttribute('aria-hidden', 'true'); el.append(f);
+  f.animate([{ opacity: 0, transform: 'translateX(-100%)' }, { opacity: 1, offset: .4 }, { opacity: 0, transform: 'translateX(100%)' }], { duration: 1100, delay, easing: 'ease-out' }).onfinish = () => f.remove();
+};
+const tileIO = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), flash(e.target, e.target.style.getPropertyValue('--d') * 90 + 250), tileIO.unobserve(e.target))), { threshold: .15 });
 [...grid.children].forEach(t => tileIO.observe(t));
 grid.addEventListener('pointermove', e => { // cursor-follow light
   const t = e.target.closest('.tile'); if (!t) return;
@@ -122,15 +128,40 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') show(cur + 1);
 });
 
-// tilt on hover (details card)
-document.addEventListener('pointermove', e => {
-  const t = e.target.closest('.tilt');
-  document.querySelectorAll('.tilting').forEach(el => el !== t && (el.classList.remove('tilting'), el.style.transform = ''));
-  if (!t || reduce || e.pointerType !== 'mouse') return;
-  const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-  t.classList.add('tilting');
-  t.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg) translateZ(10px)`;
-});
+// interactive light: one rAF loop drives the drifting sheen (auto / mouse / device tilt) and the 8° pointer tilt
+if (!reduce) {
+  const sheen = document.querySelector('.sheen');
+  let px = null, py = null, lastInput = -1e9, sx = innerWidth / 2, sy = innerHeight / 3;
+  let tiltEl = null, tx = 0, ty = 0, cx = 0, cy = 0;
+  const release = () => { if (!tiltEl) return; tiltEl.style.transition = 'transform .5s'; tiltEl.style.transform = ''; tiltEl = null; };
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return; // touch drags scroll the page, they must not tilt it
+    px = e.clientX; py = e.clientY; lastInput = performance.now();
+    const t = e.target.closest('.tile, .card');
+    if (t !== tiltEl) { release(); if (t) { tiltEl = t; cx = cy = 0; t.style.transition = 'none'; } }
+    if (t) { const r = t.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width * 2 - 1; ty = (e.clientY - r.top) / r.height * 2 - 1; }
+  }, { passive: true });
+  addEventListener('scroll', release, { passive: true }); // the element under a still mouse changes while scrolling
+  document.documentElement.addEventListener('mouseleave', () => { release(); lastInput = -1e9; });
+  const clamp = v => Math.max(-1, Math.min(1, v));
+  const onTilt = e => {
+    if (e.gamma == null) return;
+    px = innerWidth * (.5 + clamp(e.gamma / 30) * .5); py = innerHeight * (.5 + clamp((e.beta - 45) / 30) * .5); lastInput = performance.now();
+  };
+  const DOE = window.DeviceOrientationEvent;
+  // iOS asks for permission on the first tap (the same tap that starts the music); denied or missing = auto drift only
+  if (DOE?.requestPermission) addEventListener('click', () => DOE.requestPermission().then(s => s === 'granted' && addEventListener('deviceorientation', onTilt), () => {}), { once: true });
+  else addEventListener('deviceorientation', onTilt);
+  (function frame(t) {
+    requestAnimationFrame(frame);
+    if (!lb.hidden) return; // the sheen sits under the lightbox: no work while it is open
+    const live = px !== null && t - lastInput < 2500;
+    const gx = live ? px : innerWidth * (.5 + .38 * Math.sin(t / 7000)), gy = live ? py : innerHeight * (.45 + .3 * Math.sin(t / 9100 + 1));
+    sx += (gx - sx) * .05; sy += (gy - sy) * .05;
+    sheen.style.transform = `translate3d(${sx}px,${sy}px,0)`;
+    if (tiltEl) { cx += (tx - cx) * .15; cy += (ty - cy) * .15; tiltEl.style.transform = `perspective(900px) rotateY(${cx * 8}deg) rotateX(${-cy * 8}deg)`; }
+  })(performance.now());
+}
 
 // parallax
 const layers = [...document.querySelectorAll('[data-depth]')];
@@ -141,7 +172,7 @@ const parallax = () => layers.forEach(el => {
 if (!reduce) { parallax(); addEventListener('scroll', () => requestAnimationFrame(parallax), { passive: true }); }
 
 // reveal on scroll
-const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: .2 });
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), e.target.matches('.frame, .card, .interlude-strip figure') && flash(e.target, 400), io.unobserve(e.target))), { threshold: .2 });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
 // countdown / since
