@@ -2,6 +2,27 @@ const pad = i => String(i).padStart(2, '0');
 const all = [...Array.from({ length: 27 }, (_, i) => pad(i + 1)), '29', '32', '35', '37', '38', '40'];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// opening intro: <head> sets .intro-on on the first visit in a tab when motion is allowed;
+// it runs first so an error further down cannot leave the overlay stuck
+const intro = document.getElementById('intro');
+if (document.documentElement.classList.contains('intro-on')) {
+  try { sessionStorage.setItem('intro-seen', '1'); } catch {}
+  // shards spiral round the center by golden angle; near ones are soft to fake depth of field
+  intro.querySelector('.cam').innerHTML = Array.from({ length: 14 }, (_, i) => {
+    const a = i * 2.4, r = 20 + (i % 5) * 9, z = -1100 + i * 100, near = z > 0;
+    return `<i class="shard${near ? ' soft' : ''}" style="--x:${(Math.cos(a) * r).toFixed(1)}vw;--y:${(Math.sin(a) * r * .8).toFixed(1)}vh;--z:${z}px;--r:${i * 53 % 180 - 90}deg;--spin:${i % 2 ? 25 : -25}deg;--w:${near ? 18 : 4 + i % 3}px;--h:${140 + i * 37 % 220}px;--o:${near ? .5 : .55 + i % 3 * .15}"></i>`;
+  }).join('');
+  const enter = () => {
+    if (intro.classList.contains('out')) return;
+    clearTimeout(auto); removeEventListener('keydown', key);
+    intro.classList.add('out'); document.documentElement.classList.remove('intro-on');
+  };
+  const key = e => (e.key === 'Escape' || e.key === 'Enter') && enter();
+  const auto = setTimeout(enter, 10000); // 7 s of acts + 3 s hold
+  intro.addEventListener('click', enter); addEventListener('keydown', key);
+  intro.addEventListener('animationend', e => e.animationName === 'iOut' && intro.remove());
+} else intro.remove();
+
 // gallery: bento tiles sized by orientation, a double-size feature every 7th photo
 const portrait = new Set(['03','04','05','09','10','11','12','25','27','29','32','35','40']);
 const grid = document.getElementById('gallery-grid');

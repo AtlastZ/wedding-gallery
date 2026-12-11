@@ -11,8 +11,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Pinyon+Script&family=Prompt:wght@200;300;400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>/* opening intro: first visit in this tab, motion allowed */
+try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('intro-seen')) document.documentElement.classList.add('intro-on'); } catch {}</script>
 </head>
 <body>
+<div class="intro" id="intro">
+  <div class="cam" aria-hidden="true"></div>
+  <div class="slab" aria-hidden="true"><img src="images/thumb/10.jpg" alt=""><img src="images/thumb/04.jpg" alt=""><img src="images/thumb/27.jpg" alt=""></div>
+  <p class="i-credits" aria-hidden="true"><span>17 · 01 · 2027</span><br>ครัวครบรส บุรีรมย์ การ์เด้น</p>
+  <p class="i-kicker" aria-hidden="true">The Wedding of</p>
+  <div class="i-title" aria-hidden="true">
+    <div class="coin"><b>ว&amp;ต</b><b>ว&amp;ต</b></div>
+    <p class="i-names">วาววา<span>&amp;</span>ตุ้ย</p>
+    <p class="i-tap">แตะเพื่อเข้าสู่งาน</p>
+  </div>
+  <button class="intro-skip" type="button" aria-label="ข้ามอินโทร">ข้าม</button>
+</div>
 <div class="grain" aria-hidden="true"></div>
 
 <header class="hero" id="top">
@@ -96,6 +110,7 @@
 <footer>
   <p class="script">วาววา &amp; ตุ้ย</p>
   <p class="muted">ขอบคุณที่ร่วมเป็นส่วนหนึ่งในวันสำคัญของเรา</p>
+  <p class="muted credit">Piano: @tlepiano (TikTok)</p>
 </footer>
 
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="ดูรูป" hidden>
@@ -108,8 +123,7 @@
   <div class="lb-strip" role="group" aria-label="เลือกรูป"></div>
 </div>
 
-<!-- BGM: "Nocturne No. 2 in E-flat Major, Op. 9" (Chopin), performed by Peter Johnston via Musopen. CC0 1.0.
-     https://commons.wikimedia.org/wiki/File:Chopin_Nocturne_No._2_in_E_Flat_Major,_Op._9.ogg (re-encoded to mp3) -->
+<!-- BGM: piano clip by @tlepiano on TikTok, https://www.tiktok.com/@tlepiano/video/7178866419772165403 (trimmed, 128 kbps mp3) -->
 <audio id="bgm" src="audio/bgm.mp3" loop preload="none"></audio>
 <button class="bgm-toggle" id="bgmToggle" aria-label="เปิดเพลง" aria-pressed="false">♪</button>
 

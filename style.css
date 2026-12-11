@@ -112,6 +112,7 @@ blockquote{position:relative;z-index:1;color:var(--white);font:italic 300 clamp(
 footer{text-align:center;padding:5rem 1rem;background:var(--night);border-top:1px solid rgba(242,167,187,.15)}
 .script{font:300 2.4rem var(--thai);color:var(--pink)}
 footer .muted{color:var(--smoke)}
+footer .credit{margin-top:1.5rem;font-size:.75rem;letter-spacing:.1em}
 
 /* lightbox */
 .lightbox{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;
@@ -172,3 +173,54 @@ footer .muted{color:var(--smoke)}
 .bgm-toggle[aria-pressed="true"]{animation:bgmPulse 2.4s ease-in-out infinite}
 @keyframes bgmPulse{50%{box-shadow:0 0 0 8px rgba(242,167,187,0)}0%,100%{box-shadow:0 0 0 0 rgba(242,167,187,.35)}}
 @media (prefers-reduced-motion:reduce){.bgm-toggle[aria-pressed="true"]{animation:none}.bgm-toggle:hover{transform:none}}
+
+/* opening intro: transform + opacity only, so every frame stays on the compositor */
+.intro{display:none;position:fixed;inset:0;z-index:200;overflow:hidden;perspective:900px;cursor:pointer;touch-action:none;
+  background:radial-gradient(ellipse at 50% 55%,var(--plum),var(--black) 70%)}
+.intro-on,.intro-on body{overflow:hidden}
+.intro-on .intro,.intro.out{display:block}
+.intro-on .hero *{animation-play-state:paused}
+.intro::after{content:"";position:absolute;inset:0;background:var(--black);pointer-events:none;animation:iFade .9s ease-out both}
+.intro.out{animation:iOut .8s cubic-bezier(.5,0,.8,.4) forwards;pointer-events:none}
+.cam{position:absolute;inset:0;transform-style:preserve-3d;animation:dolly 7.5s cubic-bezier(.3,.1,.2,1) both}
+.shard{position:absolute;left:50%;top:50%;width:var(--w);height:var(--h);opacity:var(--o);border-radius:3px;
+  transform:translate3d(var(--x),var(--y),var(--z)) rotate(var(--r));animation:drift 7.5s ease-in-out both;
+  background:linear-gradient(180deg,transparent,rgba(251,248,246,.95) 18%,rgba(242,167,187,.75) 55%,rgba(226,114,143,.25) 85%,transparent)}
+.shard::after{content:"";position:absolute;left:50%;top:18%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px rgba(242,167,187,.9)}
+.shard.soft{border-radius:40%;background:linear-gradient(180deg,transparent,rgba(242,167,187,.35) 40%,rgba(226,114,143,.15) 70%,transparent)}
+.shard.soft::after{display:none}
+.slab{position:absolute;left:-15vw;width:130vw;top:calc(50% - clamp(70px,15vh,160px));height:clamp(140px,30vh,320px);display:flex;justify-content:center;align-items:center;gap:3vw;overflow:hidden;
+  background:linear-gradient(100deg,rgba(248,215,223,.1),rgba(255,255,255,.03) 45%,rgba(226,114,143,.16));border-block:1px solid rgba(251,248,246,.35);
+  box-shadow:0 0 60px rgba(226,114,143,.25),inset 0 0 40px rgba(242,167,187,.12);animation:sweep 2.6s 2.4s cubic-bezier(.2,.7,.2,1) both,dim .8s 5s both}
+.slab img{height:84%;width:auto;aspect-ratio:2/3;object-fit:cover;opacity:.85;border:1px solid rgba(251,248,246,.4)}
+.slab::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);
+  transform:translateX(-120%) skewX(-20deg);animation:glint 1.2s 3.4s ease-in-out both}
+.i-credits{position:absolute;top:max(18px,env(safe-area-inset-top));left:18px;font:300 .8rem/1.8 var(--thai);letter-spacing:.12em;color:var(--blush);
+  text-shadow:0 0 10px rgba(242,167,187,.7);animation:iShow .6s 3s both}
+.i-credits span{font:300 1rem var(--serif);letter-spacing:.3em}
+.coin{position:relative;width:clamp(64px,9vw,92px);aspect-ratio:1;transform-style:preserve-3d;animation:spin 2.8s 5s linear infinite}
+.coin b{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;backface-visibility:hidden;font:400 clamp(1rem,1.6vw,1.4rem) var(--thai);color:var(--plum);
+  background:radial-gradient(circle at 35% 30%,#fff3e6,#e9c08f 45%,var(--rose));box-shadow:0 0 30px rgba(242,167,187,.6),inset 0 0 0 3px rgba(255,255,255,.5)}
+.coin b+b{transform:rotateY(180deg)}
+.i-kicker{position:absolute;inset:0;display:grid;place-items:center;font:italic 300 clamp(1rem,3vw,1.5rem) var(--serif);letter-spacing:.4em;text-transform:uppercase;color:var(--blush);
+  text-shadow:0 0 18px rgba(242,167,187,.8);animation:kick 2s .6s both}
+.i-title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;perspective:600px;animation:rise 1.4s 5s cubic-bezier(.2,.7,.2,1) both}
+.i-names{display:flex;flex-direction:column;align-items:center;font:200 clamp(3rem,10vw,7rem)/1 var(--thai);letter-spacing:.05em;color:var(--white);
+  text-shadow:0 0 24px rgba(242,167,187,.9),0 0 60px rgba(226,114,143,.6)}
+.i-names span{font:400 .8em/1 "Pinyon Script",cursive;color:var(--pink);margin:-.05em 0}
+.i-tap{font:300 .95rem var(--thai);letter-spacing:.2em;color:var(--blush);animation:iShow .6s 7s both,pulse 1.8s 7.6s ease-in-out infinite}
+.intro-skip{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:2;padding:.45rem 1.1rem;border:1px solid rgba(242,167,187,.5);border-radius:99px;
+  background:rgba(13,11,12,.4);color:var(--blush);font:300 .9rem var(--thai);letter-spacing:.15em;cursor:pointer}
+.intro-skip:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+@keyframes iFade{to{opacity:0}}
+@keyframes iOut{to{opacity:0;transform:scale(1.5)}}
+@keyframes iShow{from{opacity:0}}
+@keyframes dolly{from{transform:translateZ(-400px) rotateY(14deg) rotateZ(-6deg)}45%{transform:translateZ(80px) rotateY(-10deg) rotateZ(4deg)}to{transform:translateZ(320px) rotateY(-2deg) rotateZ(0)}}
+@keyframes drift{to{transform:translate3d(var(--x),calc(var(--y) - 6vh),var(--z)) rotate(calc(var(--r) + var(--spin)))}}
+@keyframes kick{from{opacity:0;transform:translateZ(-160px)}25%,75%{opacity:1;transform:none}to{opacity:0;transform:translateZ(80px)}}
+@keyframes rise{from{opacity:0;transform:translateZ(-400px)}}
+@keyframes pulse{50%{opacity:.4}}
+@keyframes sweep{from{opacity:0;transform:translate3d(70vw,45vh,-300px) rotateY(-35deg) rotateZ(-16deg)}15%{opacity:1}to{transform:translate3d(0,6vh,-220px) rotateY(-12deg) rotateZ(-12deg)}}
+@keyframes dim{to{opacity:.4}}
+@keyframes glint{to{transform:translateX(450%) skewX(-20deg)}}
+@keyframes spin{to{transform:rotateY(360deg)}}
