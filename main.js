@@ -125,34 +125,40 @@ const tlPlay = document.getElementById('tl-play');
 let tlT, tlIn = false, tlStopped = false, tlHold = 0, tlDue = 0, tlResync = true, ce = -1, pg = 0, tlShown = '';
 // reveal once: tiles on the displayed page fade in when it comes into view (or on arrival), never hide and replay;
 // each image is decoded first so no blank tile fades in
+// resolves once every shown tile has finished fading in (fade .9 s after its --d delay)
 const tlReveal = grid => {
   grid.offsetWidth; // newly shown tiles need one style flush without .in, or they appear without the fade
-  grid.querySelectorAll('.tile:not([hidden]):not(.in)').forEach(t => {
+  return Promise.all([...grid.querySelectorAll('.tile:not([hidden])')].map(t => t.rev ||= (() => {
     const img = t.querySelector('img'); img.loading = 'eager';
-    (img.complete ? Promise.resolve() : img.decode()).catch(() => {}).then(() => t.classList.add('in'));
-  });
+    const ready = img.complete ? Promise.resolve() : Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+    return ready.then(() => { t.classList.add('in'); return new Promise(r => setTimeout(r, t.style.getPropertyValue('--d') * 90 + 950)); });
+  })()));
 };
+const tlSeen = g => { const r = g.getBoundingClientRect(); return (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height >= .7; };
 const tlPreload = (it, p) => it?.querySelectorAll(`.tile[data-p="${p}"] img`).forEach(i => i.loading = 'eager');
 const tlSwap = (it, p) => { // put page p on display, unrevealed
-  it.querySelectorAll('.tile').forEach(t => { t.hidden = +t.dataset.p !== p; t.classList.remove('in'); });
+  it.querySelectorAll('.tile').forEach(t => { t.hidden = +t.dataset.p !== p; t.classList.remove('in'); t.rev = null; });
   it.dataset.on = p;
   const pc = it.querySelector('.tl-page'); if (pc) pc.textContent = `${p + 1} / ${it.dataset.pages}`;
 };
 const tlShowPage = () => {
   const it = items[ce], grid = it.querySelector('.tl-grid');
   tlShown = `${ce}:${pg}`;
-  if (!grid) return 3000; // the end node just holds
+  if (!grid) return tlAfter(3000); // the end node just holds
   if (+it.dataset.on !== pg) tlSwap(it, pg);
-  tlReveal(grid);
   tlPreload(it, pg + 1); tlPreload(items[ce + 1], 0);
-  return grid.querySelectorAll('.tile:not([hidden])').length * 360 + 4100; // reveal, then 3 s
+  // the 3 s hold starts only when the last tile has finished fading in; the reveal waits until 70% of the grid is on screen
+  const key = tlShown; tlDue = Infinity; clearTimeout(tlT);
+  (tlSeen(grid) ? tlReveal(grid) : new Promise(r => grid.onSeen = r)).then(() => tlShown === key && tlAfter(3000));
 };
 const tlNearest = () => { let b = 0; items.forEach((el, i) => el.getBoundingClientRect().top < innerHeight / 2 && (b = i)); return b; };
 const tlBlocked = () => reduce || tlStopped || !tlIn || document.hidden || !lb.hidden || tlList.querySelector(':focus-visible');
-const tlArm = () => { clearTimeout(tlT); if (!tlBlocked()) tlT = setTimeout(tlFire, Math.max(tlDue, tlHold) - Date.now()); };
+const tlArm = () => { // while a reveal is pending (tlDue = Infinity) only a resync wakes the timer
+  clearTimeout(tlT); if (!tlBlocked() && (tlDue < Infinity || tlResync)) tlT = setTimeout(tlFire, Math.max(tlDue < Infinity ? tlDue : 0, tlHold) - Date.now());
+};
 const tlAfter = ms => { tlDue = Date.now() + ms; tlArm(); };
 const tlGoTo = (e, ms = 1200) => {
-  ce = e; pg = 0;
+  ce = e; pg = 0; tlShown = ''; // a reveal still pending elsewhere must not set this moment's timing
   if (items[e].querySelector('.tl-grid') && +items[e].dataset.on) tlSwap(items[e], 0); // left on a later page last loop: back to page 1, still offscreen
   tlPreload(items[e], 0);
   items[e].scrollIntoView({ behavior: 'smooth', block: 'start' }); tlAfter(ms); };
@@ -163,16 +169,17 @@ function tlFire() {
     const e = tlNearest();
     if (e === END && ce !== END) return; // a person scrolled to the end: stay put, only the show itself loops
     if (e !== ce) return tlGoTo(e);
+    if (tlDue === Infinity) return; // same moment: keep waiting for its reveal
   }
-  if (tlShown !== `${ce}:${pg}`) return tlAfter(tlShowPage());
-  if (+items[ce].dataset.pages > pg + 1) { pg++; return tlAfter(tlShowPage()); }
+  if (tlShown !== `${ce}:${pg}`) return tlShowPage();
+  if (+items[ce].dataset.pages > pg + 1) { pg++; return tlShowPage(); }
   ce === END ? tlGoTo(0, 2500) : tlGoTo(ce + 1); // the loop back is a long scroll
 }
 const tlUser = () => { tlHold = Date.now() + 4000; tlResync = true; tlArm(); }; // a person's touch, scroll or key
 ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, tlUser, { passive: true }));
 tlList.addEventListener('pointermove', e => e.pointerType === 'mouse' && tlUser()); // hovering photos holds it while the mouse moves
 ['focusin', 'focusout'].forEach(t => tlList.addEventListener(t, () => setTimeout(tlArm)));
-if (!reduce) { const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && tlReveal(e.target)), { threshold: .35 }); tlList.querySelectorAll('.tl-grid').forEach(g => io.observe(g)); }
+if (!reduce) { const io = new IntersectionObserver(es => es.forEach(e => { const g = e.target; if (e.intersectionRatio >= .7) { const p = tlReveal(g); if (g.onSeen) { p.then(g.onSeen); g.onSeen = null; } } }), { threshold: .7 }); tlList.querySelectorAll('.tl-grid').forEach(g => io.observe(g)); }
 new IntersectionObserver(([e]) => { tlIn = e.isIntersecting; tlPlay.classList.toggle('show', tlIn); tlResync = true; tlArm(); }, { rootMargin: '0px 0px -40% 0px' }).observe(tlList);
 document.addEventListener('visibilitychange', tlArm);
 if (reduce) tlPlay.hidden = true;
