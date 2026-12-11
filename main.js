@@ -102,14 +102,14 @@ const tlPages = size => {
     let r = free.findIndex(f => f >= span);
     if (r < 0) {
       page++; free = Array(ROWS).fill(COLS);
-      if (!phone) { free[0] = free[1] = COLS - 2; return { page, cls: 'feat' }; }
+      if (!phone && span === 1) { free[0] = free[1] = COLS - 2; return { page, cls: 'feat' }; } // the big 2x2 is 3:4, so only a portrait opens with it
       r = 0;
     }
     free[r] -= span;
     return { page, cls: span === 2 ? 'w2' : '' };
   });
 };
-console.assert(JSON.stringify(tlPages([[4, 3], [3, 4], [3, 4], [4, 3], [3, 4]]).map(t => t.page)) === '[0,0,0,0,1]', 'tlPages');
+console.assert(JSON.stringify(tlPages([[4, 3], [3, 4], [3, 4], [4, 3], [3, 4]]).map(t => t.page)) === (phone ? '[0,0,0,0,1]' : '[0,0,0,0,0]'), 'tlPages');
 tlList.insertAdjacentHTML('afterbegin', TIMELINE.map(({ id, date, cap, size }) => {
   const lay = tlPages(size), pages = lay.at(-1).page + 1;
   return `<li class="tl-item" data-pages="${pages}" data-on="0"><p class="tl-text"><span class="tl-date">${date}</span>${pages > 1 && !reduce ? `<span class="tl-page">1 / ${pages}</span>` : ''}<span class="tl-cap">${cap}</span></p><div class="tl-grid">` +
