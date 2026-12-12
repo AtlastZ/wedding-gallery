@@ -37,7 +37,7 @@ if (document.documentElement.classList.contains('intro-on')) {
 // gallery: bento tiles sized by orientation, a double-size feature every 7th photo
 const portrait = new Set(['03','04','05','09','10','11','12','25','27','29','32','35','40']);
 const grid = document.getElementById('gallery-grid');
-grid.innerHTML = all.map((n, i) => `<figure data-n="${n}" class="tile ${portrait.has(n) ? 'tall' : 'wide'}${i % 7 ? '' : ' feature'}" style="--d:${i % 4}" tabindex="0" role="button" aria-label="เปิดรูป ${n}"><img src="images/thumb/${n}.jpg" alt="" loading="lazy"></figure>`).join('');
+grid.innerHTML = all.map((n, i) => `<figure data-n="${n}" class="tile ${portrait.has(n) ? 'tall' : 'wide'}${i % 7 ? '' : ' feature'}" style="--d:${i % 4}" tabindex="0" role="button" aria-label="เปิดรูปความทรงจำที่ ${i + 1}"><img src="images/thumb/${n}.jpg" alt="" loading="lazy"></figure>`).join('');
 // set filters, with a FLIP animation so tiles glide to their new place
 const sets = { all, pink: all.filter(n => n <= '27'), white: all.filter(n => n > '27') };
 let view = all;
@@ -69,7 +69,7 @@ const ringIds = ['03','04','05','09','10','11','12','25','27'];
 const ring = document.getElementById('ring');
 const step = 360 / ringIds.length;
 const radius = () => ring.offsetWidth / 2 / Math.tan(Math.PI / ringIds.length) + 40;
-ring.innerHTML = ringIds.map(n => `<figure data-n="${n}" tabindex="0" role="button" aria-label="เปิดรูป ${n}"><img src="images/thumb/${n}.jpg" alt="" loading="lazy" draggable="false"></figure>`).join('');
+ring.innerHTML = ringIds.map((n, k) => `<figure data-n="${n}" tabindex="0" role="button" aria-label="เปิดรูปไฮไลต์ที่ ${k + 1}"><img src="images/thumb/${n}.jpg" alt="" loading="lazy" draggable="false"></figure>`).join('');
 const layout = () => [...ring.children].forEach((f, i) => f.style.transform = `rotateY(${i * step}deg) translateZ(${radius()}px)`);
 layout(); addEventListener('resize', layout);
 
@@ -91,38 +91,76 @@ const tlSize = new Map(TIMELINE.flatMap(e => e.size.map((s, k) => [`${e.id}-${k 
 const src = (n, kind) => tlSize.has(n) ? `images/tl/${kind}/${n}.webp` : `images/${kind}/${n}.jpg`;
 const tlPhotos = id => TIMELINE.find(e => e.id === id).size.map((_, k) => `${id}-${k + 1}`);
 const tlList = document.getElementById('tl-list');
-const phone = matchMedia('(max-width:800px)').matches; // shortcut: layout is picked once at load, a rotate across the breakpoint keeps it
-const COLS = phone ? 2 : 4, ROWS = phone ? 3 : 2;
-// pack a moment's photos into screen-sized pages (COLS x ROWS cells) the way grid-auto-flow:dense fills them:
-// each desktop page opens with a big 2x2 tile, landscape photos take 2 cells, portrait 1
-const tlPages = size => {
-  let page = -1, free = [];
-  return size.map(([w, h]) => {
-    const span = w > h ? 2 : 1;
-    let r = free.findIndex(f => f >= span);
-    if (r < 0) {
-      page++; free = Array(ROWS).fill(COLS);
-      if (!phone && span === 1) { free[0] = free[1] = COLS - 2; return { page, cls: 'feat' }; } // the big 2x2 is 3:4, so only a portrait opens with it
-      r = 0;
+// moments: header now, photo grids from tlBuild (rebuilt when the width or orientation changes)
+tlList.insertAdjacentHTML('afterbegin', TIMELINE.map(({ id, date, cap }) =>
+  `<li class="tl-item" data-ev="${id}" data-on="0"><p class="tl-text"><span class="tl-date">${date}</span><span class="tl-page" hidden></span><span class="tl-cap">${cap}</span></p><div class="tl-grid"></div></li>`).join(''));
+const items = [...tlList.children], END = items.length - 1; // the last item is the "our day" node
+const tlRows = new Map(); // grid -> row heights (px) of each page
+// pack a moment's photos into pages that fit one screen, every tile placed explicitly (row, col, spans).
+// Portrait tiles are always 3:4. Desktop: 4 columns x 2 rows, a page opens with a big 2x2 portrait if it can,
+// landscapes take 2 cells and show whole inside them. Phone: 2 columns, a landscape gets its own full-width row
+// at its natural height, rows are added while they fit the screen.
+const tlPack = (size, desk, cw, rh, g, budget) => {
+  let page = -1, rows = [], occ = [], h = 0; const pages = [];
+  const newPage = () => { page++; rows = []; occ = [[0, 0, 0, 0], [0, 0, 0, 0]]; h = 0; pages.push([]); };
+  const addRow = (rowH, land) => { // phone only
+    if (page < 0 || (rows.length && h + g + rowH > budget)) newPage();
+    h += (rows.length ? g : 0) + rowH; rows.push({ land, free: [1, 1] }); pages[page].push(rowH); return rows.length - 1;
+  };
+  const out = size.map(([w, ht]) => {
+    const land = w > ht;
+    if (desk) {
+      const fit = span => { for (let r = 0; r < 2; r++) for (let c = 0; c + span <= 4; c++) if (occ[r].slice(c, c + span).every(x => !x)) return [r, c]; };
+      let spot = page >= 0 && fit(land ? 2 : 1);
+      if (!spot) {
+        newPage(); pages[page].push(rh, rh);
+        if (!land) { occ[0][0] = occ[0][1] = occ[1][0] = occ[1][1] = 1; return { page, r: 0, c: 0, cs: 2, rs: 2, cls: 'feat' }; }
+        spot = fit(2);
+      }
+      const [r, c] = spot; occ[r].fill(1, c, c + (land ? 2 : 1));
+      return { page, r, c, cs: land ? 2 : 1, rs: 1, cls: land ? 'w2' : '' };
     }
-    free[r] -= span;
-    return { page, cls: span === 2 ? 'w2' : '' };
+    if (land) { const r = addRow((2 * cw + g) * ht / w, true); rows[r].free = [0, 0]; return { page, r, c: 0, cs: 2, rs: 1, cls: 'w2' }; }
+    let r = rows.findIndex(x => !x.land && x.free.includes(1));
+    if (r < 0) r = addRow(rh, false);
+    const c = rows[r].free.indexOf(1); rows[r].free[c] = 0;
+    return { page, r, c, cs: 1, rs: 1, cls: '' };
+  });
+  return { out, pages };
+};
+console.assert(JSON.stringify(tlPack([[3, 4], [4, 3], [3, 4], [3, 4], [4, 3], [3, 4]], true, 100, 133, 10, 999).out.map(t => [t.page, t.r, t.c])) === '[[0,0,0],[0,0,2],[0,1,2],[0,1,3],[1,0,0],[1,0,2]]', 'tlPack desk');
+console.assert(JSON.stringify(tlPack([[3, 4], [4, 3], [3, 4], [3, 4]], false, 100, 133, 10, 300).out.map(t => [t.page, t.r, t.c])) === '[[0,0,0],[1,0,0],[2,0,0],[2,0,1]]', 'tlPack phone');
+let tlMode = '';
+const tlBuild = () => {
+  const desk = !(innerWidth <= 800 && innerHeight >= 500); // a phone on its side (short screen) gets the desktop grid
+  tlMode = `${innerWidth}`;
+  const g = desk ? 16 : 8;
+  TIMELINE.forEach(({ id, cap, size }, i) => {
+    const it = items[i], grid = it.querySelector('.tl-grid'), st = getComputedStyle(it);
+    const W = it.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+    const budget = innerHeight - 24 - it.firstElementChild.offsetHeight - 19 - 8; // scroll margin, header and its margin
+    const cw = Math.min((W - (desk ? 3 : 1) * g) / (desk ? 4 : 2), (desk ? (budget - g) / 2 : budget) * 3 / 4), rh = cw * 4 / 3;
+    const { out, pages } = tlPack(size, desk, cw, rh, g, budget);
+    const offs = pages.map((_, p) => reduce ? pages.slice(0, p).flat().length : 0); // reduced motion: every page stacked, no paging
+    tlRows.set(grid, pages.map(r => r.map(x => x + 'px').join(' ')));
+    grid.style.gap = g + 'px';
+    grid.style.gridTemplateColumns = `repeat(${desk ? 4 : 2}, ${cw}px)`;
+    grid.style.gridTemplateRows = reduce ? pages.flat().map(x => x + 'px').join(' ') : tlRows.get(grid)[0];
+    grid.style.minHeight = reduce ? '' : Math.max(...pages.map(r => r.reduce((a, x) => a + x, 0) + g * (r.length - 1))) + 'px'; // a short last page must not move what is below
+    let first = 0;
+    grid.innerHTML = out.map(({ page, r, c, cs, rs, cls }, k) => {
+      if (k && out[k - 1].page !== page) first = k;
+      return `<figure data-n="${id}-${k + 1}" data-ev="${id}" data-p="${page}" class="tile ${cls}${reduce ? ' in' : ''}" style="--d:${(k - first) * 4};grid-area:${offs[page] + r + 1} / ${c + 1} / span ${rs} / span ${cs}"${page && !reduce ? ' hidden' : ''} tabindex="0" role="button" aria-label="${cap} รูปที่ ${k + 1}"><img src="${src(`${id}-${k + 1}`, 'thumb')}" alt="" loading="lazy" decoding="async"></figure>`;
+    }).join('');
+    it.dataset.pages = pages.length; it.dataset.on = 0;
+    const pc = it.querySelector('.tl-page'); pc.hidden = reduce || pages.length < 2; pc.textContent = `1 / ${pages.length}`;
   });
 };
-console.assert(JSON.stringify(tlPages([[4, 3], [3, 4], [3, 4], [4, 3], [3, 4]]).map(t => t.page)) === (phone ? '[0,0,0,0,1]' : '[0,0,0,0,0]'), 'tlPages');
-tlList.insertAdjacentHTML('afterbegin', TIMELINE.map(({ id, date, cap, size }) => {
-  const lay = tlPages(size), pages = lay.at(-1).page + 1;
-  return `<li class="tl-item" data-pages="${pages}" data-on="0"><p class="tl-text"><span class="tl-date">${date}</span>${pages > 1 && !reduce ? `<span class="tl-page">1 / ${pages}</span>` : ''}<span class="tl-cap">${cap}</span></p><div class="tl-grid">` +
-    lay.map(({ page, cls }, k) => {
-      const shown = !page || reduce; // reduced motion: no paging, every photo at once
-      return `<figure data-n="${id}-${k + 1}" data-ev="${id}" data-p="${page}" class="tile ${cls}${reduce ? ' in' : ''}" style="--d:${(k - lay.findIndex(t => t.page === page)) * 4}"${shown ? '' : ' hidden'} tabindex="0" role="button" aria-label="เปิดรูป ${date} รูปที่ ${k + 1}"><img src="${src(`${id}-${k + 1}`, 'thumb')}" alt="" loading="lazy" decoding="async"></figure>`;
-    }).join('') + '</div></li>';
-}).join(''));
-const items = [...tlList.children], END = items.length - 1; // the last item is the "our day" node
+tlBuild();
 const tlPlay = document.getElementById('tl-play');
 // one timer: show the current page, hold, then the next page or the next moment; a person's input holds it 4 s,
 // after which it carries on from the moment nearest the middle of the screen
-let tlT, tlIn = false, tlStopped = false, tlHold = 0, tlDue = 0, tlResync = true, ce = -1, pg = 0, tlShown = '';
+let tlEndTouched = false, tlT, tlIn = false, tlStopped = false, tlHold = 0, tlDue = 0, tlResync = true, ce = -1, pg = 0, tlShown = '';
 // reveal once: tiles on the displayed page fade in when it comes into view (or on arrival), never hide and replay;
 // each image is decoded first so no blank tile fades in
 const tlSeen = g => { const r = g.getBoundingClientRect(); return (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height >= .7; };
@@ -142,12 +180,13 @@ const tlPreload = (it, p) => it?.querySelectorAll(`.tile[data-p="${p}"] img`).fo
 const tlSwap = (it, p) => { // put page p on display, unrevealed
   it.querySelectorAll('.tile').forEach(t => { t.hidden = +t.dataset.p !== p; t.classList.remove('in'); t.rev = null; });
   it.dataset.on = p;
+  const grid = it.querySelector('.tl-grid'); if (grid) grid.style.gridTemplateRows = tlRows.get(grid)[p];
   const pc = it.querySelector('.tl-page'); if (pc) pc.textContent = `${p + 1} / ${it.dataset.pages}`;
 };
 const tlShowPage = () => {
   const it = items[ce], grid = it.querySelector('.tl-grid');
   tlShown = `${ce}:${pg}`;
-  if (!grid) return tlAfter(60000); // the end node: wait a minute before the show loops back to the start
+  if (!grid) { tlEndTouched = false; return tlAfter(60000); } // the end node: rest a minute, then loop back unless the guest touched the page
   if (+it.dataset.on !== pg) tlSwap(it, pg);
   tlPreload(it, pg + 1); tlPreload(items[ce + 1], 0);
   // the 3 s hold starts only when the last tile has finished fading in; the reveal waits until 70% of the grid is on screen
@@ -171,20 +210,32 @@ function tlFire() {
     tlResync = false;
     const e = tlNearest();
     if (e === END && ce !== END) return; // a person scrolled to the end: stay put, only the show itself loops
-    if (e !== ce) return tlGoTo(e);
+    if (e !== ce) { // carry on from the moment the guest is on, on the page it shows; only nudge it fully into view
+      ce = e; pg = +items[e].dataset.on || 0; tlShown = '';
+      const grid = items[e].querySelector('.tl-grid'); if (grid && !tlSeen(grid)) items[e].scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return tlAfter(1200);
+    }
     if (tlDue === Infinity) return; // same moment: keep waiting for its reveal
   }
   if (tlShown !== `${ce}:${pg}`) return tlShowPage();
   if (+items[ce].dataset.pages > pg + 1) { pg++; return tlShowPage(); }
-  ce === END ? tlGoTo(0, 2500) : tlGoTo(ce + 1); // the loop back is a long scroll
+  if (ce === END) { if (!tlEndTouched) tlGoTo(0, 2500); return; } // the loop back is a long scroll; a guest who touched the page during the rest stays put
+  tlGoTo(ce + 1);
 }
-const tlUser = () => { tlHold = Date.now() + 4000; tlResync = true; tlArm(); }; // a person's touch, scroll or key
+const tlUser = () => { tlHold = Date.now() + 12000; tlResync = true; if (ce === END) tlEndTouched = true; tlArm(); }; // a guest's touch, scroll or key: wait 12 s idle
 ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(t => addEventListener(t, tlUser, { passive: true }));
 tlList.addEventListener('pointermove', e => e.pointerType === 'mouse' && tlUser()); // hovering photos holds it while the mouse moves
 ['focusin', 'focusout'].forEach(t => tlList.addEventListener(t, () => setTimeout(tlArm)));
 if (!reduce) { const io = new IntersectionObserver(es => es.forEach(e => { const g = e.target; if (e.intersectionRatio >= .7) { const p = tlReveal(g); if (g.onSeen) { p.then(g.onSeen); g.onSeen = null; } } }), { threshold: .7 }); tlList.querySelectorAll('.tl-grid').forEach(g => io.observe(g)); }
 new IntersectionObserver(([e]) => { tlIn = e.isIntersecting; tlPlay.classList.toggle('show', tlIn); tlResync = true; tlArm(); }, { rootMargin: '0px 0px -40% 0px' }).observe(tlList);
 document.addEventListener('visibilitychange', tlArm);
+let tlRB; // height-only resizes (the phone URL bar) keep the layout
+addEventListener('resize', () => { clearTimeout(tlRB); tlRB = setTimeout(() => {
+  if (tlMode === `${innerWidth}`) return;
+  tlBuild(); tlShown = ''; pg = 0; tlResync = true;
+  tlList.querySelectorAll('.tl-grid').forEach(g => tlSeen(g) && tlReveal(g));
+  tlArm();
+}, 300); });
 if (reduce) tlPlay.hidden = true;
 tlPlay.addEventListener('click', () => {
   tlStopped = !tlStopped;
@@ -208,7 +259,8 @@ const show = i => {
   const full = new Image(); full.onload = () => list[cur] === n && (lbImg.src = full.src); full.src = src(n, 'full');
   const t = new Image(); t.onload = () => list[cur] === n && lb.style.setProperty('--tint', avgColour(t)); t.src = thumb;
   lb.style.setProperty('--bg', `url(${thumb})`);
-  lbImg.alt = `รูปที่ ${cur + 1} จาก ${list.length}`;
+  const ev = tlSize.has(n) && TIMELINE.find(e => n.startsWith(e.id + '-'));
+  lbImg.alt = `${ev ? ev.cap + ' ' : ''}รูปที่ ${cur + 1} จาก ${list.length}`;
   lbCount.textContent = `${cur + 1} / ${list.length}`;
   [...lbStrip.children].forEach((s, k) => k === cur ? s.setAttribute('aria-current', 'true') : s.removeAttribute('aria-current'));
   lbStrip.children[cur].scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
@@ -221,7 +273,7 @@ const openFrom = f => {
   const thumb = f.querySelector('img');
   const open = () => {
     thumb.style.viewTransitionName = '';
-    lb.hidden = false; document.body.style.overflow = 'hidden';
+    lb.hidden = false; tlLock(true);
     show(list.indexOf(f.dataset.n)); lb.querySelector('.lb-close').focus();
   };
   // thumbnail grows into the photo; browsers without View Transitions get the CSS fade
@@ -229,7 +281,14 @@ const openFrom = f => {
   lb.classList.toggle('morph', !!morph);
   if (morph) { thumb.style.viewTransitionName = 'photo'; document.startViewTransition(open); } else open();
 };
-const hide = () => { lb.hidden = true; document.body.style.overflow = ''; opener?.focus(); tlUser(); };
+// scroll lock that holds on iOS too: pin the body where it is, put the page back on close
+let lockY = 0;
+const tlLock = on => {
+  const b = document.body.style;
+  if (on) { lockY = scrollY; Object.assign(b, { position: 'fixed', top: -lockY + 'px', left: '0', right: '0', overflow: 'hidden' }); }
+  else { Object.assign(b, { position: '', top: '', left: '', right: '', overflow: '' }); scrollTo({ top: lockY, behavior: 'instant' }); }
+};
+const hide = () => { lb.hidden = true; tlLock(false); opener?.focus({ preventScroll: true }); tlUser(); };
 document.addEventListener('click', e => {
   const f = e.target.closest('figure[data-n]');
   if (f && !(f.parentElement === ring && moved > 5)) openFrom(f);
